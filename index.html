@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GPA Calculator</title>
+    <style>
+        :root{
+            --bg: #0f1724;
+            --card: #0b1220;
+            --muted: #9aa4b2;
+            --accent: #6ee7b7;
+            --glass: rgba(255,255,255,0.04);
+        }
+        *{box-sizing:border-box}
+        body {
+            font-family: Inter, system-ui, Arial, sans-serif;
+            background: linear-gradient(180deg,#071022 0%, #0b1220 100%);
+            color: #e6eef6;
+            margin:0;
+            min-height:100vh;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            padding:40px;
+        }
+        .card{
+            width:100%;
+            max-width:980px;
+            background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+            border-radius:12px;
+            box-shadow: 0 8px 30px rgba(2,6,23,0.6);
+            padding:22px;
+            backdrop-filter: blur(6px);
+        }
+        header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+        h1{margin:0;font-size:20px;letter-spacing:0.2px}
+        .controls{display:flex;gap:8px;flex-wrap:wrap}
+        button.btn{background:var(--accent);color:#042017;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;transition:transform .15s ease, box-shadow .15s;box-shadow:0 6px 18px rgba(110,231,183,0.08)}
+        button.btn.secondary{background:transparent;color:var(--accent);border:1px solid rgba(110,231,183,0.12)}
+        button.btn:active{transform:translateY(1px)}
+        .table-wrap{overflow:auto;border-radius:8px;background:var(--glass);padding:10px}
+        table{width:100%;border-collapse:collapse;color:inherit}
+        th, td{padding:12px 10px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.03)}
+        th{color:var(--muted);font-weight:600;font-size:13px}
+        input[type=number], input[type=text], select{
+            background: rgba(255,255,255,0.06);
+            border:1px solid rgba(255,255,255,0.08);
+            padding:8px;border-radius:6px;color:inherit;width:100%;
+        }
+        /* placeholder less bright for visibility */
+        input::placeholder, input[type=text]::placeholder, input[type=number]::placeholder, select::placeholder{
+            color: rgba(230,238,246,0.45);
+        }
+        input[type=number]:focus, input[type=text]:focus, select:focus{
+            outline:none;
+            box-shadow:0 8px 24px rgba(2,6,23,0.25);
+            background:#ffffff;
+            color:#042017; /* keep dark text when editing */
+        }
+        .row-enter{animation:rowEnter .25s ease both}
+        @keyframes rowEnter{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+        .remove-btn{background:transparent;border:none;color:#ff8b8b;cursor:pointer;font-weight:600}
+        .totals{display:flex;gap:18px;align-items:center;margin-top:12px}
+        .totals .item{background:rgba(255,255,255,0.02);padding:10px 12px;border-radius:8px;color:var(--muted);font-weight:600}
+        .result{font-size:16px;color:var(--accent);font-weight:700}
+        .theme-toggle{background:transparent;border:1px solid rgba(255,255,255,0.03);padding:6px;border-radius:8px;color:var(--muted);cursor:pointer}
+        .small{font-size:12px;color:var(--muted)}
+    </style>
+</head>
+<body>
+
+<!-- Front chooser (shown first) -->
+<div class="card" id="frontScreen" style="text-align:center;max-width:640px;margin-bottom:18px;background:var(--card);">
+    <h1 style="font-size:22px">Choose Calculator</h1>
+    <div class="small" style="margin-bottom:14px">Select GPA for course-level GPA or CGPA for semester-level average.</div>
+    <div style="display:flex;gap:12px;justify-content:center">
+        <button class="btn" style="min-width:140px;" onclick="showGPA()">GPA Calculator</button>
+        <button class="btn" style="min-width:140px;" onclick="showCGPA()">CGPA Calculator</button>
+    </div>
+</div>
+
+<!-- GPA card (existing) -->
+<div class="card" id="gpaCard" style="display:none">
+    <header>
+        <div>
+            <h1>GPA Calculator</h1>
+            <div class="small">Add subjects, set credits (0.5 steps) and select grades.</div>
+        </div>
+        <div class="controls">
+            <button class="theme-toggle" id="themeToggle">Toggle Theme</button>
+            <button class="btn secondary" onclick="clearAll()">Clear All</button>
+            <button class="btn secondary" onclick="saveData()">Save</button>
+            <button class="btn secondary" onclick="loadData()">Load</button>
+            <button class="btn" onclick="addRow()">➕ Add Subject</button>
+        </div>
+    </header>
+
+    <div class="table-wrap">
+        <table id="subjectTable">
+            <thead>
+                <tr>
+                    <th>Subject Code</th>
+                    <th>Credits</th>
+                    <th>Grade</th>
+                    <th style="width:80px">Actions</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <div class="totals">
+        <div class="item">Total Credits: <span id="totalCredits">0</span></div>
+        <div class="item">GPA: <span id="gpaDisplay">0.00</span></div>
+        <div style="margin-left:auto">
+            <button class="btn secondary" onclick="exportData()">Export JSON</button>
+            <button class="btn" onclick="calculateGPA()">📊 Calculate GPA</button>
+        </div>
+    </div>
+
+    <div class="result" id="result" style="margin-top:12px"></div>
+</div>
+
+<!-- CGPA card (new) -->
+<div class="card" id="cgpaCard" style="display:none">
+    <header>
+        <div>
+            <h1>CGPA Calculator</h1>
+            <div class="small">Enter semester GPA and semester credits, then calculate CGPA.</div>
+        </div>
+        <div class="controls">
+            <button class="btn secondary" onclick="showFront()">Back</button>
+            <button class="btn" onclick="addCgpaRow()">➕ Add Semester</button>
+            <button class="btn secondary" onclick="loadSampleCgpa()">Load Sample</button>
+            <button class="btn secondary" onclick="saveCgpa()">Save</button>
+            <button class="btn secondary" onclick="loadCgpa()">Load</button>
+        </div>
+    </header>
+
+    <div class="table-wrap">
+        <table id="cgpaTable">
+            <thead>
+                <tr>
+                    <th>Semester</th>
+                    <th>GPA</th>
+                    <th style="width:80px">Actions</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <div class="totals">
+        <div class="item" id="cg_label">Semesters: <span id="cg_totalCredits">0</span></div>
+        <div class="item">CGPA: <span id="cgpaDisplay">0.00</span></div>
+        <div style="margin-left:auto">
+            <button class="btn secondary" onclick="clearCgpa()">Clear</button>
+            <button class="btn" onclick="calculateCGPA()">Calculate CGPA</button>
+        </div>
+    </div>
+
+    <div class="result" id="cgpaResult" style="margin-top:12px"></div>
+</div>
+
+<div id="errorOverlay" style="display:none;position:fixed;inset:12px;z-index:9999;background:rgba(255,255,255,0.95);color:#111;padding:16px;border-radius:8px;overflow:auto;box-shadow:0 10px 40px rgba(2,6,23,0.6)"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+    // Global error handlers to surface runtime problems
+    (function(){
+        const overlay = document.getElementById('errorOverlay');
+        function showErr(msg){
+            overlay.style.display = 'block';
+            overlay.innerText = msg;
+            console.error(msg);
+        }
+        window.addEventListener('error', function(e){
+            showErr('Error: ' + (e && e.message) + '\n' + (e && e.error && e.error.stack ? e.error.stack : 'no stack'));
+        });
+        window.addEventListener('unhandledrejection', function(e){
+            showErr('Unhandled Rejection: ' + (e && e.reason && e.reason.stack ? e.reason.stack : JSON.stringify(e.reason)));
+        });
+        // timeout to check if UI rendered - ensure at least one .card is visible
+        setTimeout(()=>{
+            const cards = Array.from(document.querySelectorAll('.card'));
+            const anyVisible = cards.some(c => {
+                try{
+                    const s = getComputedStyle(c);
+                    return s && s.display !== 'none' && s.visibility !== 'hidden' && c.offsetParent !== null;
+                }catch(e){ return false; }
+            });
+            if (!anyVisible){
+                showErr('UI did not render: .card not found or hidden');
+            }
+        }, 1200);
+    })();
+    const gradeOptions = `
+                <option value="10">O</option>
+                <option value="9">A+</option>
+                <option value="8">A</option>
+                <option value="7">B+</option>
+                <option value="6">B</option>
+                <option value="5">C</option>
+                <option value="0">F</option>`;
+
+    function addRow(data = {}) {
+        const tbody = document.querySelector('#subjectTable tbody');
+        const tr = document.createElement('tr');
+        tr.className = 'row-enter';
+
+        const code = data.code || '';
+        const credits = data.credits != null ? data.credits : '';
+        const grade = data.grade != null ? data.grade : '10';
+
+        tr.innerHTML = `
+            <td><input type="text" placeholder="" value="${code}"></td>
+            <td><input type="number" placeholder="" step="0.5" min="0.5" value="${credits}"></td>
+            <td><select>${gradeOptions}</select></td>
+            <td><button class="remove-btn" onclick="removeRow(this)">Remove</button></td>
+        `;
+
+        // set selected grade
+        tr.querySelector('select').value = grade;
+
+        tbody.appendChild(tr);
+        updateTotals();
+        return tr;
+    }
+
+    function removeRow(btn) {
+        const tr = btn.closest('tr');
+        if (!tr) return;
+        tr.remove();
+        updateTotals();
+    }
+
+    function calculateGPA() {
+        // Keep for explicit calc button — updateTotals already computes live
+        updateTotals(true);
+    }
+
+    function updateTotals(showMessage = false) {
+        const tbody = document.querySelector('#subjectTable tbody');
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        let totalCredits = 0;
+        let totalPoints = 0;
+
+        rows.forEach(r => {
+            const credits = parseFloat(r.cells[1].children[0].value);
+            const grade = parseFloat(r.cells[2].children[0].value);
+            if (!isNaN(credits) && credits > 0) {
+                totalCredits += credits;
+                totalPoints += credits * (isNaN(grade) ? 0 : grade);
+            }
+        });
+
+        const gpa = totalCredits === 0 ? 0 : (totalPoints / totalCredits);
+        document.getElementById('totalCredits').innerText = totalCredits.toFixed(1);
+        document.getElementById('gpaDisplay').innerText = gpa.toFixed(2);
+        if (showMessage) {
+            if (totalCredits === 0) {
+                document.getElementById('result').innerText = 'Enter at least one subject with credits.';
+            } else {
+                document.getElementById('result').innerText = 'Your GPA is: ' + gpa.toFixed(2);
+            }
+        }
+    }
+
+    function clearAll() {
+        const tbody = document.querySelector('#subjectTable tbody');
+        tbody.innerHTML = '';
+        updateTotals();
+    }
+
+    function saveData(downloadPdf = true) {
+        const data = collectData();
+        localStorage.setItem('gpa-data', JSON.stringify(data));
+        document.getElementById('result').innerText = 'Saved to localStorage.';
+        if (downloadPdf) generatePdf(data);
+    }
+
+    function gradeLabel(value){
+        const map = {"10":"O","9":"A+","8":"A","7":"B+","6":"B","5":"C","0":"F"};
+        return map[String(value)] || String(value);
+    }
+
+    function generatePdf(data){
+        try{
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({unit:'pt', format:'letter'});
+            const title = 'GPA Report';
+            const now = new Date();
+            const timestamp = now.toLocaleString();
+
+            doc.setFontSize(18);
+            doc.text(title, 40, 50);
+            doc.setFontSize(10);
+            doc.text('Generated: ' + timestamp, 40, 68);
+
+            // Table header
+            const startY = 100;
+            let y = startY;
+            doc.setFontSize(12);
+            doc.text('Subject', 40, y);
+            doc.text('Credits', 260, y);
+            doc.text('Grade', 360, y);
+            y += 18;
+            doc.setLineWidth(0.5);
+            doc.line(40, y-8, 550, y-8);
+
+            let totalCredits = 0; let totalPoints = 0;
+            doc.setFontSize(11);
+            // column positions for better alignment
+            const cols = { code: 48, credits: 320, grade: 420 };
+            data.forEach((row, idx)=>{
+                if (y > 720){ doc.addPage(); y = 60; }
+                const codeText = String(row.code || '');
+                const creditsText = String(row.credits != null ? row.credits : '0');
+                const gradeText = gradeLabel(row.grade);
+
+                doc.text(codeText, cols.code, y);
+                doc.text(creditsText, cols.credits, y);
+                doc.text(gradeText, cols.grade, y);
+                y += 18;
+                totalCredits += Number(row.credits) || 0;
+                totalPoints += (Number(row.credits) || 0) * (Number(row.grade) || 0);
+            });
+
+            y += 12;
+            doc.setLineWidth(0.4);
+            doc.line(40, y, 550, y);
+            y += 18;
+            const gpa = totalCredits === 0 ? 0 : (totalPoints / totalCredits);
+            doc.text('Total Credits: ' + totalCredits.toFixed(1), cols.code, y);
+            doc.text('GPA: ' + gpa.toFixed(2), cols.credits, y);
+
+            const fname = 'gpa-data-' + now.toISOString().slice(0,19).replace(/[:T]/g,'-') + '.pdf';
+            doc.save(fname);
+        }catch(err){
+            console.error('PDF generation failed', err);
+            document.getElementById('result').innerText = 'Saved but PDF failed.';
+        }
+    }
+
+    function loadData() {
+        const raw = localStorage.getItem('gpa-data');
+        if (!raw) { document.getElementById('result').innerText = 'No saved data found.'; return; }
+        const arr = JSON.parse(raw);
+        clearAll();
+        arr.forEach(item => addRow(item));
+        document.getElementById('result').innerText = 'Loaded saved data.';
+    }
+
+    function exportData() {
+        const data = collectData();
+        const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'gpa-data.json';
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+    }
+
+    function collectData(){
+        const tbody = document.querySelector('#subjectTable tbody');
+        return Array.from(tbody.querySelectorAll('tr')).map(r=>({
+            code: r.cells[0].children[0].value || '',
+            credits: parseFloat(r.cells[1].children[0].value) || 0,
+            grade: parseFloat(r.cells[2].children[0].value) || 0
+        }));
+    }
+
+    // Theme toggle (simple inversion)
+    document.getElementById('themeToggle').addEventListener('click', ()=>{
+        document.documentElement.classList.toggle('light');
+        // simple style flip
+        if (document.documentElement.classList.contains('light')){
+            document.documentElement.style.setProperty('--bg','#f6f9fb');
+            document.documentElement.style.setProperty('--card','#ffffff');
+            document.documentElement.style.setProperty('--muted','#506175');
+            document.documentElement.style.setProperty('--accent','#0ea5a3');
+            document.body.style.background = 'linear-gradient(180deg,#f8fafc 0%, #f1f5f9 100%)';
+            document.body.style.color = '#0b1220';
+        } else {
+            document.documentElement.style.removeProperty('--bg');
+            document.documentElement.style.removeProperty('--card');
+            document.documentElement.style.removeProperty('--muted');
+            document.documentElement.style.removeProperty('--accent');
+            document.body.style.background = '';
+            document.body.style.color = '';
+        }
+    });
+
+    // Live update when inputs change (event delegation)
+    document.addEventListener('input', (e)=>{
+        if (e.target.closest('#subjectTable')) updateTotals();
+    });
+
+    // Add one default row for GPA
+    addRow();
+
+    // --- Navigation between front / GPA / CGPA views ---
+    function showFront(){
+        document.getElementById('frontScreen').style.display = 'block';
+        document.getElementById('gpaCard').style.display = 'none';
+        document.getElementById('cgpaCard').style.display = 'none';
+    }
+    function showGPA(){
+        document.getElementById('frontScreen').style.display = 'none';
+        document.getElementById('gpaCard').style.display = 'block';
+        document.getElementById('cgpaCard').style.display = 'none';
+    }
+    function showCGPA(){
+        document.getElementById('frontScreen').style.display = 'none';
+        document.getElementById('gpaCard').style.display = 'none';
+        document.getElementById('cgpaCard').style.display = 'block';
+    }
+
+    // --- CGPA view: add/remove rows, calculate CGPA ---
+    function addCgpaRow(data = {}){
+        const tbody = document.querySelector('#cgpaTable tbody');
+        const tr = document.createElement('tr');
+        tr.className = 'row-enter';
+        const sem = data.sem || '';
+        const gpa = data.gpa != null ? data.gpa : '';
+        tr.innerHTML = `
+            <td><input type="text" placeholder="e.g. Sem 1" value="${sem}"></td>
+            <td><input type="number" placeholder="GPA" step="0.01" min="0" max="10" value="${gpa}"></td>
+            <td><button class="remove-btn" onclick="removeCgpaRow(this)">Remove</button></td>
+        `;
+        tbody.appendChild(tr);
+        updateCgpaTotals();
+        return tr;
+    }
+
+    function removeCgpaRow(btn){
+        const tr = btn.closest('tr');
+        if (!tr) return; tr.remove(); updateCgpaTotals();
+    }
+
+    function updateCgpaTotals(){
+        const tbody = document.querySelector('#cgpaTable tbody');
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        let sumGpa = 0; let count = 0;
+        rows.forEach(r=>{
+            const gpa = parseFloat(r.cells[1].children[0].value);
+            if (!isNaN(gpa)) { sumGpa += gpa; count++; }
+        });
+        const avg = count === 0 ? 0 : (sumGpa / count);
+        document.getElementById('cg_totalCredits').innerText = String(count);
+        document.getElementById('cgpaDisplay').innerText = avg.toFixed(2);
+    }
+
+    function calculateCGPA(){
+        const tbody = document.querySelector('#cgpaTable tbody');
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        let sumGpa = 0; let count = 0;
+        rows.forEach(r=>{
+            const gpa = parseFloat(r.cells[1].children[0].value);
+            if (!isNaN(gpa)){ sumGpa += gpa; count++; }
+        });
+        const avg = count === 0 ? 0 : (sumGpa / count);
+        document.getElementById('cg_totalCredits').innerText = String(count);
+        document.getElementById('cgpaDisplay').innerText = avg.toFixed(2);
+        document.getElementById('cgpaResult').innerHTML = count === 0 ? 'Enter at least one semester.' : 'Your CGPA is: ' + avg.toFixed(2);
+    }
+
+    // Live update for CGPA inputs
+    document.addEventListener('input', (e)=>{
+        if (e.target.closest('#cgpaTable')) updateCgpaTotals();
+    });
+
+    function clearCgpa(){
+        const tbody = document.querySelector('#cgpaTable tbody'); tbody.innerHTML = ''; updateCgpaTotals();
+    }
+
+    // Add one default CGPA row (for user convenience)
+    addCgpaRow();
+
+    // --- Sample data loader for quick testing ---
+    function loadSampleCgpa(){
+        clearCgpa();
+        // sample: mix of GPAs and credits
+        const samples = [
+            {sem: 'Sem 1', gpa: 8.5},
+            {sem: 'Sem 2', gpa: 9.0},
+            {sem: 'Sem 3', gpa: 7.5}
+        ];
+        samples.forEach(s => addCgpaRow(s));
+        // if simple mode, ensure credits column hidden
+        updateCgpaTotals();
+        updateCgpaTotals();
+        calculateCGPA();
+    }
+
+    // --- Save / Load / PDF for CGPA ---
+    function collectCgpaData(){
+        const tbody = document.querySelector('#cgpaTable tbody');
+        return Array.from(tbody.querySelectorAll('tr')).map(r=>({
+            sem: r.cells[0].children[0].value || '',
+            gpa: parseFloat(r.cells[1].children[0].value) || 0
+        }));
+    }
+
+    function saveCgpa(){
+        const data = collectCgpaData();
+        localStorage.setItem('cgpa-data', JSON.stringify(data));
+        document.getElementById('cgpaResult').innerText = 'Saved to localStorage.';
+        generateCgpaPdf(data);
+    }
+
+    function loadCgpa(){
+        const raw = localStorage.getItem('cgpa-data');
+        if (!raw){ document.getElementById('cgpaResult').innerText = 'No saved CGPA data.'; return; }
+        const arr = JSON.parse(raw);
+        clearCgpa();
+        arr.forEach(item => addCgpaRow(item));
+        document.getElementById('cgpaResult').innerText = 'Loaded CGPA data.';
+        updateCgpaTotals();
+    }
+
+    function generateCgpaPdf(data){
+        try{
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({unit:'pt', format:'letter'});
+            const title = 'CGPA Report';
+            const now = new Date();
+            const timestamp = now.toLocaleString();
+            doc.setFontSize(18); doc.text(title, 40, 50);
+            doc.setFontSize(10); doc.text('Generated: ' + timestamp, 40, 68);
+            let y = 110;
+            doc.setFontSize(12); doc.text('Semester', 60, y); doc.text('GPA', 360, y);
+            y += 18; doc.setLineWidth(0.5); doc.line(40, y-8, 550, y-8);
+            doc.setFontSize(11);
+            let sumGpa = 0; let count = 0;
+            data.forEach(row=>{
+                if (y > 720){ doc.addPage(); y = 60; }
+                doc.text(String(row.sem || ''), 60, y);
+                doc.text(String(row.gpa != null ? row.gpa : ''), 360, y);
+                y += 18; if (!isNaN(row.gpa)){ sumGpa += Number(row.gpa); count++; }
+            });
+            y += 12; doc.setLineWidth(0.4); doc.line(40, y, 550, y); y += 18;
+            const avg = count === 0 ? 0 : (sumGpa / count);
+            doc.text('Semesters: ' + count, 60, y);
+            doc.text('CGPA: ' + avg.toFixed(2), 260, y);
+            const fname = 'cgpa-data-' + now.toISOString().slice(0,19).replace(/[:T]/g,'-') + '.pdf';
+            doc.save(fname);
+        }catch(err){
+            console.error('CGPA PDF generation failed', err);
+            document.getElementById('cgpaResult').innerText = 'Saved but PDF failed.';
+        }
+    }
+
+    // Show front screen initially
+    showFront();
+
+    // Auto-run support: open with ?run=sample to show CGPA with sample data
+    try{
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('run') === 'sample'){
+            // give the UI a moment to initialize
+            setTimeout(()=>{
+                showCGPA();
+                loadSampleCgpa();
+            }, 150);
+        }
+    }catch(e){/* ignore in older browsers */}
+</script>
+
+</body>
+</html>
